@@ -180,7 +180,8 @@ def test_korean_style_gate_labels():
     """구어 물음·동사구 라벨은 막고, 명사 라벨·번호 구획 제목·긴 본문 줄은 통과시킨다(2026-10-04)."""
     from pptx.util import Inches
     from pptx_kit import korean_style_gate, KOREAN_STYLE_RULES
-    label_rx = KOREAN_STYLE_RULES[-1][0]
+    # 자리([-1])가 아니라 메시지로 찾는다 — 뒤에 규칙이 붙으면 엉뚱한 규칙을 시험한다(2026-11-06)
+    label_rx = next(rx for rx, msg in KOREAN_STYLE_RULES if msg.startswith("spoken-question"))
     for t in ["무엇을 쟀나", "어떻게 조사했나", "이렇게 읽기", "따져 보면", "해마다 재는 숫자", "무엇을 가정하나"]:
         assert label_rx.search(t), f"걸려야 한다: {t}"
     for t in ["변수", "조사 방법", "해석", "평가", "측정된 효과", "모형 가정", "I. 어떤 법이 통과됐나",

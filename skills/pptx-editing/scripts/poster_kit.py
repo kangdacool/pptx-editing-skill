@@ -168,7 +168,7 @@ def text_width_cm(txt, size, font="Arial", bold=False, _cache={}):
     return _pk().text_width_in(txt, size, font, bold) * 2.54
 
 
-def est_lines(txt, w_cm, size, char_w_factor=0.52, pad_cm=0.0):
+def est_lines(txt, w_cm, size, char_w_factor=0.52, pad_cm=0.0, font="Arial"):
     """Wrapped line count for auto-sizing a textbox before drawing it.
 
     ⭐ 2026-08-26 부터 «추정»이 아니라 **실측**이다 -- `text_width_cm()` 으로 단어를 하나씩
@@ -214,7 +214,7 @@ def est_lines(txt, w_cm, size, char_w_factor=0.52, pad_cm=0.0):
         cur, lines = "", 1
         for word in seg.split(" "):
             trial = word if not cur else cur + " " + word
-            if not cur or text_width_cm(trial, size, bold=bold) <= usable:
+            if not cur or text_width_cm(trial, size, font=font, bold=bold) <= usable:
                 cur = trial
             else:
                 lines += 1
@@ -272,7 +272,7 @@ def bullets(sl, items, l, t, w, ink, accent=None, size=27, gap=14, font="Arial",
                   min_pt=min_pt, indent=1.2)
     total = cached_height(key)
     if total is None:
-        total = sum(est_lines(s, w - 1.2, size, char_w_factor, pad_cm=0.51) for s in plain) \
+        total = sum(est_lines(s, w - 1.2, size, char_w_factor, pad_cm=0.51, font=font) for s in plain) \
             * pt2cm(size) * 1.2 + len(items) * pt2cm(gap)
         # 예전엔 +1.0cm 였다. 그 여유는 est_lines 가 «추정»이던 시절의 안전마진이었고, 그만큼
         # 반환 높이가 실제 글자보다 커서 빌드가 찍는 여백이 최대 4cm 틀렸다(2026-08-26).
@@ -311,7 +311,7 @@ def caption(sl, txt, l, t, w, color, accent=None, size=24, font="Arial", char_w_
     key = box_key("caption", plain, w, size, font=font, min_pt=min_pt)
     h = cached_height(key)
     if h is None:
-        h = est_lines(plain, w, size, char_w_factor, pad_cm=0.51) * pt2cm(size) * 1.2 + BOX_PAD_CM
+        h = est_lines(plain, w, size, char_w_factor, pad_cm=0.51, font=font) * pt2cm(size) * 1.2 + BOX_PAD_CM
     x = tb(sl, l, t, w, h)
     x.name = key
     p = x.text_frame.paragraphs[0]
@@ -342,14 +342,22 @@ def ptable(sl, rows, l, t, w, widths, header_color, alt_color, white, ink, accen
     overlaps the table's actual last row. No amount of nudging the caption's y-offset fixes this
     reliably, because the mismatch scales with content, not a fixed pixel amount — the fix has to
     be that the returned height is right in the first place.
+    ⚠ 2026-11-01: with title=None the returned height still fell ~1 cm short of the render (24pt, 9 rows) —
+    leave ≥1.3 cm before a footnote and look at the render.
     """
+    ## 2026-11-01 a conference poster: a title carrying definitions (「median (IQR). "Before": years before …」) rendered as a
+    ## two-line bold header-coloured band — the researcher: 「before 를 제목에서 큰 파란 글씨로 설명하면 곤란」.
+    ## The title names the table; definitions and «median (IQR)» go in a footnote below in caption type.
+    if title and (len(str(title)) > 80 or any(k in str(title) for k in ("median", "IQR", "mean (", ":", "“"))):
+        print("  ⚠ ptable title carries definitions — keep it a name, put definitions in a footnote below: %r"
+              % str(title)[:90])
     ncol = len(widths)
     col_w = [ww * (w / sum(widths)) for ww in widths]
     line_h = pt2cm(size) * 1.2
 
     def cell_lines(val, cw):
         plain = val[2:] if val.startswith("**") else val
-        return est_lines(str(plain), cw, size, char_w_factor, pad_cm=0.4)
+        return est_lines(str(plain), cw, size, char_w_factor, pad_cm=0.4, font=font)
 
     def row_height(rr):
         return max(rowh, max(cell_lines(v, col_w[j]) for j, v in enumerate(rr)) * line_h + 0.3)
@@ -367,7 +375,7 @@ def ptable(sl, rows, l, t, w, widths, header_color, alt_color, white, ink, accen
     if row_heights is None:
         row_heights = []
         if title:
-            title_lines = est_lines(title, w, size + 2, char_w_factor, pad_cm=0.35)
+            title_lines = est_lines(title, w, size + 2, char_w_factor, pad_cm=0.35, font=font)
             row_heights.append(max(rowh, title_lines * pt2cm(size + 2) * 1.2 + 0.3))
         row_heights += [row_height(rr) for rr in rows]
     total_h = sum(row_heights)

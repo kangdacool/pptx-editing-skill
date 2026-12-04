@@ -16,6 +16,9 @@ So spill alone is NOT an error. What actually breaks a slide is spill that
   * lands on top of another shape -> overlapping, unreadable text
 
 Those are what this reports. Plain spill is listed only with --all, as information.
+Text placed on a picture/table ON PURPOSE (an arrow or label over an original figure): name the
+shape so it starts with «overlay» (python-pptx: shape.name = "overlay arrow1"). It is counted
+under [참고] instead of [자리 겹침], so the deliberate marks stop showing up as a standing FAIL.
 
     python audit_text_fit.py DECK.pptx           # real problems only
     python audit_text_fit.py DECK.pptx --all     # every text shape + spill amount
@@ -177,7 +180,7 @@ def main():
     #     넘어갔다 — 이웃이 글을 안 가진 도형이면 carries_content 가 False 였기 때문이다.
     #     카드는 테두리가 «보이므로» 뚫고 나간 것이 눈에 띈다. 배경과는 «담고 있는가»로 가른다.
     #  ⓑ 넘치지 않아도, 놓인 자리가 표·그림과 겹치면 겹친다(손으로 좌표를 박을 때 난다).
-    burst, placed = [], []
+    burst, placed, allowed = [], [], []
     for si, shapes in slides:
         for s in shapes:
             if s["tw"] is None:
@@ -203,6 +206,13 @@ def main():
             #   표를 글상자로 그리는 덱(kit 의 table_slide)이 많아 정상 배치가 전부 걸린다.
             #   그래서 «진짜 표·그림» 위에 놓인 경우만 본다. 글상자로 그린 표 위의 겹침은
             #   이 검사가 «못 잡는다» — 그건 렌더를 눈으로 봐야 한다(그 사고가 2026-09-28 슬11).
+            # 의도한 주석(원본 그림 위 화살표·라벨)은 빌더가 도형 이름을 «overlay» 로 시작하게 붙인다.
+            # 예외 목록이 없어 연구자가 요청한 표시가 매 실행 [자리 겹침] FAIL 로 남았다(2026-10-14 수업 덱 8쪽).
+            # 겹침 자체는 세어서 보여 준다 — 조용히 사라지지 않게.
+            if s["name"].lower().startswith("overlay"):
+                if any(o is not s and (o["is_tbl"] or o["is_pic"]) for o in shapes):
+                    allowed.append((si, s))
+                continue
             for o in shapes:
                 if o is s or not (o["is_tbl"] or o["is_pic"]):
                     continue
@@ -228,6 +238,9 @@ def main():
         for si, s, o in placed:
             print(f"  슬{si:3d} {s['name'][:22]:22s} → {o['name'][:18]:18s}  "
                   f"{s['txt'].replace(chr(13),' / ')[:44]}")
+
+    if allowed:
+        print(chr(10) + f"[참고] 의도한 겹침 {len(allowed)}건(도형 이름 overlay…) — 실패로 세지 않음")
 
     n_text = sum(1 for _, shp in slides for s in shp if s["tw"] is not None)
     print(f"{os.path.basename(a.deck)} — 텍스트 도형 {n_text}개 (PowerPoint 실측)")

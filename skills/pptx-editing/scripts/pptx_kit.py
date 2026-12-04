@@ -338,6 +338,10 @@ _FONT_FILES = {
     ("calibri", True): r"C:\Windows\Fonts\calibrib.ttf",
     ("consolas", False): r"C:\Windows\Fonts\consola.ttf",
     ("consolas", True): r"C:\Windows\Fonts\consolab.ttf",
+    # 2026-11-01: 세리프 포스터(예방의학회 관례) — 없으면 0.52em 근사로 떨어져 «넓게» 재고, 상자 높이가 커져
+    # 소제목 사이 빈칸이 들쭉날쭉했다(연구자 「methods 챕터별 여백이 균등하지 않다」).
+    ("times new roman", False): r"C:\Windows\Fonts\times.ttf",
+    ("times new roman", True): r"C:\Windows\Fonts\timesbd.ttf",
 }
 
 # 한글 이름으로 지정된 폰트 -- PowerPoint 에서는 «맑은 고딕» 으로 쓰지만 파일명은 malgun 이다.
@@ -746,6 +750,56 @@ def tag_korean_runs(prs):
     return n
 
 
+def set_title(slide, text, like=None, font=None, bold=None, size=None, color=None):
+    """제목 placeholder 에 텍스트를 넣되, «다른 슬라이드와 같은 서식»을 보장한다.
+
+    왜 (2026-10-30): `slide.shapes.title.text = X` 로만 넣으면 그 run 에 서식이 비어, 마스터/레이아웃
+    기본값으로 렌더된다. add_slide 로 만든 슬라이드에서는 그게 기존 슬라이드(제목에 명시적 굵기·글꼴이
+    박힌)와 «달라 보인다» — 학부생 전공소개 덱에서 새로 넣은 제목만 안 굵게 나와 지적받았다.
+
+    해결: `like` 로 기준 슬라이드(또는 그 제목 도형)를 주면 그 제목 run 의 rPr(글꼴·굵기·크기·색·
+    동아시아 글꼴까지)을 통째로 복사한다. 기준이 없으면 font/bold/size/color 로 직접 지정한다.
+    둘 다 없으면 텍스트만 넣는다(= 종전 동작).
+    """
+    import copy
+    from pptx.oxml.ns import qn
+    title = slide.shapes.title
+    if title is None:
+        raise ValueError("이 슬라이드에는 제목 placeholder 가 없다")
+    title.text = text
+    run = title.text_frame.paragraphs[0].runs[0]
+
+    if like is not None:
+        src = getattr(like, "shapes", None)
+        src_title = like.shapes.title if src is not None else like
+        try:
+            srun = src_title.text_frame.paragraphs[0].runs[0]
+            src_rPr = srun._r.find(qn("a:rPr"))
+            if src_rPr is not None:
+                old = run._r.find(qn("a:rPr"))
+                if old is not None:
+                    run._r.remove(old)
+                run._r.insert(0, copy.deepcopy(src_rPr))
+                return title
+        except Exception:
+            pass  # 기준 제목에서 못 읽으면 아래 명시 서식으로 떨어진다
+
+    if font:
+        run.font.name = font
+        rPr = run._r.get_or_add_rPr()
+        ea = rPr.find(qn("a:ea"))
+        if ea is None:
+            ea = rPr.makeelement(qn("a:ea"), {}); rPr.append(ea)
+        ea.set("typeface", font)
+    if bold is not None:
+        run.font.bold = bold
+    if size is not None:
+        run.font.size = Pt(size)
+    if color is not None:
+        run.font.color.rgb = color
+    return title
+
+
 def _refuse_if_open(path):
     """Refuse to overwrite a deck that is open in Office (OneDrive co-authoring merges the open copy
     with the new file -> every shape twice; ISLR2 2026-10-01). Lives in agent/tools/build_guard.py;
@@ -838,15 +892,25 @@ KOREAN_STYLE_RULES = [
     (_re.compile(r"^(?![IVXⅠ-Ⅹ]+\.|\d)(?=.{2,14}$)(?:.*(?:했나|쟀나|됐나|봤나|었나|았나|는가|을까|볼까|보면|보자|봅시다)"
                  r"|(?:이렇게|무엇을|어떻게|왜|얼마나)\s.*(?:나|가|까|기|면)|(?:.*\s)?(?:재는|잰|쟀)(?:\s.*)?)$"),
      "spoken-question / verb-phrase label — use the academic noun (변수·조사 방법·해석·평가·측정된 효과·가정)"),
+    # A combining accent (U+0302 hat, U+0304 bar, ...) in a plain text run: Malgun Gothic cannot compose it,
+    # so 「α̂」 renders as 「α^」. Build and audit passed; only the PNG showed it (a lecture deck, 2026-10-14).
+    # Put the symbol in an equation (OMML) or use a precomposed character.
+    (_re.compile(r"[̀-ͯ]"), "combining accent in a text run renders detached (α^) — use an equation"),
 ]
 
+# Opt-in for projects that banned «» everywhere (one lecture-deck series, researcher request 2026-10-06).
+# Pass as notes_rules=[GUILLEMET_RULE] (notes) and/or extra_rules=[GUILLEMET_RULE] (screen).
+GUILLEMET_RULE = (_re.compile(r"[«»]"), "«» guillemets — banned in this project (screen and notes)")
 
-def korean_style_gate(prs, extra_rules=(), skip_slides=()):
+
+def korean_style_gate(prs, extra_rules=(), skip_slides=(), notes_rules=()):
     """SystemExit if any on-screen paragraph breaks this lab's Korean slide register.
     The lab's Korean decks are 개조식: 음슴체·명사형 lines, 「레이블: 설명」, noun-phrase titles.
     Lines ending in 「~다」 and 「~할 것:」 labels read as AI prose (researcher, 2026-09-28 / 10-01).
-    Speaker notes are not checked -- full sentences belong there. skip_slides (1-based) is for a slide
-    that legitimately quotes prose (a verbatim citation). Covers shapes, table cells and groups."""
+    Speaker notes are checked only against notes_rules (full sentences belong there, so the register rules
+    do not apply) -- e.g. notes_rules=[GUILLEMET_RULE]. 2026-10-14 lecture deck: «» came back into a note and
+    the gate could not see it. skip_slides (1-based) is for a slide that legitimately quotes prose
+    (a verbatim citation). Covers shapes, table cells and groups."""
     rules = list(KOREAN_STYLE_RULES) + list(extra_rules)
     bad = []
     for i, s in enumerate(prs.slides, 1):
@@ -858,5 +922,10 @@ def korean_style_gate(prs, extra_rules=(), skip_slides=()):
                 for rx, why in rules:
                     if t and rx.search(t):
                         bad.append("  slide %d: %s — 「%s」" % (i, why, t[:60]))
+        if notes_rules and s.has_notes_slide and s.notes_slide.notes_text_frame is not None:
+            for line in s.notes_slide.notes_text_frame.text.splitlines():
+                for rx, why in notes_rules:
+                    if line.strip() and rx.search(line):
+                        bad.append("  slide %d (notes): %s — 「%s」" % (i, why, line.strip()[:60]))
     if bad:
         raise SystemExit("korean_style_gate:\n" + "\n".join(bad))
