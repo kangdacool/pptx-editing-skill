@@ -35,7 +35,7 @@ check the assumption.
 
 ## ⛔ 넘기기 전 마지막 단계 — PowerPoint 로 재저장 (모든 .pptx)
 
-    sys.path.insert(0, r"D:\onedrive\claude\agent\tools"); from office_finalize import finalize
+    sys.path.insert(0, os.environ["CLAUDE_TOOLS_DIR"]); from office_finalize import finalize   # office_finalize.py 가 있는 폴더
     finalize("presentation/덱.pptx")            # PowerPoint(DispatchEx)로 열어 그대로 저장, 슬라이드 글자·노트 전후 대조
 
 연구자 지시(2026-10-02): 「powerpoint와 엑셀도 그렇게 해야지」(Word 재저장 규칙의 확장). python-pptx 기본 템플릿은
@@ -93,7 +93,7 @@ python measure_boxes.py <out.pptx> --dry-run    # 검산: 「수렴」이 뜨는
 **표도 캐시에 든다**(2026-08-27). `bullets`·`caption` 뿐 아니라 `ptable`·`dtable` 이 같은
 루프를 탄다. 다만 저장되는 값의 «모양»이 다르다 — 상자는 **float(총높이 cm)**, 표는
 **list(행별 높이 cm)** 다. 표는 총높이만으로는 행을 배치할 수 없기 때문이다.
-검증 사례: brush_cog KSEPI2026 Table 2 가 예측 14.00cm / 실제 **14.73cm**(+0.73)로 캡션이
+검증 사례: 한 포스터의 Table 2 가 예측 14.00cm / 실제 **14.73cm**(+0.73)로 캡션이
 표의 아래 선을 밟고 있었다 — 되먹인 뒤 2회차 0.00cm. **`audit_text_fit` 은 이걸 못 본다**
 (표에는 도형 수준 TextFrame 이 없다). 표 아래에 무언가를 이어 놓는다면 이 루프가 유일한 보증이다.
 
@@ -155,7 +155,7 @@ python agent/tools/build_guard.py verify <산출물.pptx>   # 렌더 «직후»�
 
 ## 표는 «진짜 표»로 만든다 — 텍스트박스로 흉내내지 마라 (덱·포스터 공통)
 
-랩의 덱 빌더들은 표를 셀마다 텍스트박스 + 가로줄 도형으로 그려 왔다(예: 선택교과4
+랩의 덱 빌더들은 표를 셀마다 텍스트박스 + 가로줄 도형으로 그려 왔다(예: 한 수업 덱의
 `ppt_common.table_slide`). 이유가 셋인데 **둘은 정당했고 하나는 표류**다:
 
 ① **python-pptx 에는 셀 테두리 API 가 없다.** 채우기는 한 줄인데 선은 `a:lnL/R/T/B` XML 을
@@ -235,7 +235,7 @@ python agent/tools/build_guard.py verify <산출물.pptx>   # 렌더 «직후»�
 4. **Never rebuild a deck the person has open.** With OneDrive AutoSave, PowerPoint
    merges the open copy with your new file and saves it back — every text box twice;
    build, audit and render all pass, and the person finds it ("왜 글씨가 2번 적혀있냐",
-   ISLR2 2026-10-01, three times in one day). `build_guard.guard()` and
+   a course deck, 2026-10-01, three times in one day). `build_guard.guard()` and
    `pptx_kit.save_and_check()` now refuse while the file is open in PowerPoint/Word/Excel
    (asked over COM, so co-authored files with no local lock are caught too). On refusal,
    **ask the person to close it — never close their Office for them.** To try a change
@@ -245,7 +245,7 @@ python agent/tools/build_guard.py verify <산출물.pptx>   # 렌더 «직후»�
    build, and the before/after pair is what makes it reusable. Korean decks also call
    `pptx_kit.korean_style_gate(prs)` (on-screen 「~다」 / 「~ㄹ 것:」 / spoken-question labels such as
    「무엇을 쟀나」「따져 보면」 → SystemExit; labels take the academic noun: 변수 · 조사 방법 · 해석 · 평가).
-   Reference wiring: `ISLR2/Ch3_선형회귀/make_deck.py` main() (also `session_feedback.gate`).
+   Reference wiring: a course deck builder's main() (also `session_feedback.gate`).
 
 ## Workflow
 
@@ -314,7 +314,7 @@ python agent/tools/build_guard.py verify <산출물.pptx>   # 렌더 «직후»�
    없다"). 2026-09-09: 11 review comments on one deck, 4 of them this one thing. Say it aloud or
    put it in the speaker notes; the slide surface carries content only. Better still, gate the
    builder so the file cannot be saved with it — worked example: `deck_style.BANNED_SURFACE` +
-   `save_deck()` in `2026-2기의통/build/`, with `test_surface_gate.py` proving it blocks and passes.
+   `save_deck()` in a course deck project's `build/`, with `test_surface_gate.py` proving it blocks and passes.
 
    It dispatches to `audit_text_fit.py` and `audit_surface_text.py` from this skill plus
    `deck_audit.py` (XML referential integrity), `deck_render_audit.py` (rendered-pixel table
@@ -336,7 +336,7 @@ python agent/tools/build_guard.py verify <산출물.pptx>   # 렌더 «직후»�
    content that actually appears *later* in the deck. Both are invisible to
    grep-for-wrong-numbers and invisible to single-slide overflow checks — they
    only surface by reading slide N's text against what slide N-1 vs N+5
-   actually established. Real example (blue_green_lone, 2026-08-07): a slide
+   actually established. Real example (a results deck, 2026-08-07): a slide
    used "NDVI" as if already defined, 7 slides before the slide that defined
    it; another slide's punchline sentence presupposed a finding not revealed
    until 7 slides later. Both read fine in isolation — only the order was
@@ -420,7 +420,7 @@ promote_equations = _kit.promote_equations
 Re-export **explicitly by name** rather than `from pptx_kit import *` — it stays
 obvious which names are the kit's and which are the project's.
 
-**Resolve the path; never hardcode it.** `sys.path.insert(0, r"D:\...\skills\pptx-editing\scripts")`
+**Resolve the path; never hardcode it.** `sys.path.insert(0, r"D:\...\skills\pptx-editing\scripts")` <!-- noleak -->
 works until the next machine, where the drive letter or install root differs. Two projects here had
 drifted into two different mechanisms (one hardcoded absolute, one resolved) — unify on resolution:
 `$PPTX_KIT` → `$CLAUDE_SKILLS_DIR/pptx-editing/scripts` → `~/.claude/skills/...`, and fail with a
@@ -438,7 +438,7 @@ don't swap it in just because the name matches. Real example: a project's
 design. Same-name-different-meaning is fine as long as it's deliberate and
 commented.
 
-**What copying cost, concretely** (선택교과4, 2026-08-06): the project had pasted
+**What copying cost, concretely** (a course deck, 2026-08-06): the project had pasted
 12 kit functions into its own `ppt_common.py`, and that file itself existed in 5
 copies (root + 4 per-day folders). A later session added the equation machinery to
 **one** copy. Result: the root generator raised `NameError: equation_slot is not
@@ -458,7 +458,7 @@ diff the returned XML, then re-render every deck and compare.
 | `audit_text_fit.py FILE [--all]` | Asks PowerPoint how big the text really is and flags text that runs **off-slide**, **onto another text/picture**, or **out of the framed box that holds it** (카드·상자 — 2026-09-28 신설. 카드는 「칠·테두리가 보이는 도형 안에 글상자가 통째로 들어 있는가」로 배경과 가른다. 담는 조건을 위 모서리만으로 보면 표의 가로 괘선이 글상자를 담은 것으로 읽혀 전수 오탐이 난다). ⚠ **글상자로 그린 표 위에 얹힌 글은 못 잡는다** — 「글상자끼리 겹침」으로 넓혀 봤다가 고친 덱에서 오탐 31건이 나와 되돌렸다. 그 부류는 렌더를 눈으로 본다. 시험: `audit_text_fit_selftest.py`(걸리는 카드 1 · 안 걸리는 카드 1). Exit 1 on a hit, so a build can gate. **A textbox does not clip — it spills**, and spilling over a background fill is normal layering; treating either as an error makes the check cry wolf (two earlier cuts of this script did exactly that, 3/3 false on a clean deck). |
 | `audit_surface_text.py FILE [--max-fig N] [--max-tab N]` | «있으면 안 되는 말»이 남았는지 기계로 훑는다 — 편집 해명·내비게이션 안내·재진술 신호·내부 파일명, 그리고 **번호 drift**(산출물엔 Figure가 3개인데 캡션에 "Figure 9"가 남은 경우). `audit_text_fit.py`가 «글자가 넘치는가»를 본다면 이건 «내용이 표면에 남았는가»를 본다. exit 1이라 빌드 게이트로 쓸 수 있다. 사람 눈으로 훑는 방식은 반복해서 실패한다. |
 | `render_pptx.py FILE [--pdf OUT]` | Render to PDF (PowerPoint COM) then PNG per slide, for the §5 visual check. |
-| `deck_translate.py extract\|apply` | 국문 덱의 **화면만** 다른 언어로 — 손 편집본을 다시 짓지 않고 그 파일의 글자만 바꾼다. key(장\|도형id\|문단) 번역표, 서식 묶음·글머리·줄바꿈 유지, 노트 그대로. 번역 빠짐·남은 한글이면 멈춘다(번역표에 일부러 넣은 한글 병기는 통과). 번역 규칙(한국 고유 제도·법·사건 첫 언급 한글 병기 · 원문 메타 문구는 옮기지 않음 · 넘침은 글을 줄여서)은 머리말. 2026-10-20 KWCS/teacher 영문 구연덱 411문단. |
+| `deck_translate.py extract\|apply` | 국문 덱의 **화면만** 다른 언어로 — 손 편집본을 다시 짓지 않고 그 파일의 글자만 바꾼다. key(장\|도형id\|문단) 번역표, 서식 묶음·글머리·줄바꿈 유지, 노트 그대로. 번역 빠짐·남은 한글이면 멈춘다(번역표에 일부러 넣은 한글 병기는 통과). 번역 규칙(한국 고유 제도·법·사건 첫 언급 한글 병기 · 원문 메타 문구는 옮기지 않음 · 넘침은 글을 줄여서)은 머리말. 2026-10-20 한 영문 구연덱 411문단. |
 | `selftest.py` | Proves `speaker_note` round-trips (write → reopen → read) on a placeholder-less notes master, with no real template. |
 | `poster_kit.py` | Palette-agnostic mechanics for **large-format academic posters** (cm-scale canvas, not a 16:9 slide) — `two_col_grid`, `sectitle`, `bullets`/`caption`/`ptable` (all with an enforced minimum legible font size via `kf`), `pic_cm` (width-locked, no silent shrink-below-floor), `min_font_report` (catches text that bypassed `kf`). See guide §12 before building a poster — the 2-column-not-3, one-accent-color, narrative-caption habits it encodes. |
 | `poster_kit_selftest.py` | Proves `poster_kit`'s font-floor enforcement and grid math without a real poster project. |

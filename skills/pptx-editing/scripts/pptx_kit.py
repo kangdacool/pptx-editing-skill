@@ -35,7 +35,7 @@ def new_deck(template=None, width_in=13.333, height_in=7.5):
     the caller tracks them if its styled components need SW/SH."""
     prs = Presentation(template) if template else Presentation()
     # python-pptx 기본 템플릿은 속성에 제작자(Steve Canny)·「generated using python-pptx」를 박는다.
-    # audit_doc_properties 가 FAIL 로 잡는데, 빌더마다 따로 지우다 ISLR2 두 덱에서 둘 다 빠뜨렸다
+    # audit_doc_properties 가 FAIL 로 잡는데, 빌더마다 따로 지우다 한 수업의 두 덱에서 둘 다 빠뜨렸다
     # (2026-09-23) — 만들어지는 자리에서 비운다. 작성자는 빌더가 cp.author 로 넣는다.
     cp = prs.core_properties
     if cp.last_modified_by == "Steve Canny" or "python-pptx" in (cp.comments or ""):
@@ -212,7 +212,7 @@ def m_bar(e_xml):
 
     Prefer this over m_acc(x, U+0304) for means: the combining-macron accent is only about half
     the width of the letter and, at projector resolution (~1280 px wide), shrinks to a dot so x̄
-    reads as ẋ (ISLR2 Ch5 deck, 2026-10-06 — fine at 400 dpi, wrong at 1280 px). m:bar draws a
+    reads as ẋ (a course deck, 2026-10-06 — fine at 400 dpi, wrong at 1280 px). m:bar draws a
     rule the full width of the base at every size."""
     return (f'<m:bar><m:barPr><m:pos m:val="top"/>{_MATH_CTRLPR}</m:barPr>'
             f'<m:e>{e_xml}</m:e></m:bar>')
@@ -524,7 +524,7 @@ def cache_report():
 # 왜 이 함수가 필요한가 (2026-08-27)
 # ---------------------------------
 # 랩의 덱 빌더들은 표를 «진짜 표»가 아니라 **셀마다 텍스트박스 + 가로줄 도형**으로 그려 왔다
-# (예: 선택교과4 `ppt_common.table_slide`). 이유는 셋이고, 둘은 정당했다:
+# (예: 한 수업 덱의 `ppt_common.table_slide`). 이유는 셋이고, 둘은 정당했다:
 #
 #   ① python-pptx 에는 셀 «테두리» API 가 없다. 채우기는 한 줄이지만 선은 a:lnL/R/T/B XML 을
 #      손으로 써야 한다. 그런데 학술 표의 표준 서식은 **선만 있고 채우기가 없는 것**이라,
@@ -802,7 +802,7 @@ def set_title(slide, text, like=None, font=None, bold=None, size=None, color=Non
 
 def _refuse_if_open(path):
     """Refuse to overwrite a deck that is open in Office (OneDrive co-authoring merges the open copy
-    with the new file -> every shape twice; ISLR2 2026-10-01). Lives in agent/tools/build_guard.py;
+    with the new file -> every shape twice; a course deck, 2026-10-01). Lives in agent/tools/build_guard.py;
     skipped silently when that lab tool is not on this machine (the skill must work stand-alone)."""
     try:
         from build_guard import refuse_if_open
@@ -850,7 +850,7 @@ def save_and_check(prs, path, leak_terms=None, sw=13.333, sh=7.5, tol=0.02):
 
 # ---------------------------------------------------------------------------------------------------
 # Rebuild safety: test-build path, snapshot-before-overwrite, Korean on-screen style gate.
-# Promoted from ISLR2 Ch3 make_deck.py (2026-10-02) so every deck builder gets them, not one folder.
+# Promoted from a course deck builder (2026-10-02) so every deck builder gets them, not one folder.
 # Order inside a builder:  out, is_test = test_out(OUT)  ->  build_guard.guard(out) unless is_test
 # (guard also refuses while the deck is open in Office)  ->  build  ->  korean_style_gate(prs)  ->
 # snapshot_previous(out) unless is_test  ->  prs.save(out)  ->  promote_equations  ->  stamp(out).
@@ -867,7 +867,7 @@ def test_out(default_path, env="DECK_OUT"):
 def snapshot_previous(out_path, also_ext=(".pdf",), vdir=None):
     """Copy the deck (and its PDF) about to be overwritten into _versions/<name>__YYMMDD-HHMM.ext.
     Why: feedback is about a specific build; without the «criticised» version the before/after pair
-    that makes feedback reusable is lost (ISLR2 Ch3: the 9/13 and 9/29 builds are gone)."""
+    that makes feedback reusable is lost (a course deck: the 9/13 and 9/29 builds are gone)."""
     import shutil, time
     vdir = vdir or _os.path.join(_os.path.dirname(_os.path.abspath(out_path)), "_versions")
     _os.makedirs(vdir, exist_ok=True)

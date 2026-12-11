@@ -6,9 +6,9 @@ here is the fiddly, easy-to-get-wrong part of poster layout specifically — whi
 from a 16:9 slide deck (cm-scale canvas, CJK+Latin mixed text, a hard minimum legible font size read
 from 1.5m away, figures whose *internal* labels must stay legible) that it doesn't belong in pptx_kit.
 
-Extracted 2026-08-10 from `KWCS/teacher_violence_qol/R/03_poster.py`, whose 2-column English poster
+Extracted 2026-08-10 from one project's poster builder, whose 2-column English poster
 was judged (by a co-author, informally, and by the user directly) clearly higher quality than a
-contemporaneous 3-column poster built ad hoc for another project (`matching/brush_cog`). The
+contemporaneous 3-column poster built ad hoc for another project. The
 difference wasn't one trick — it was five habits every poster in the lab should now default to:
 
   1. **Two columns, not three.** Three columns forces small figures and short line lengths that read
@@ -177,7 +177,7 @@ def est_lines(txt, w_cm, size, char_w_factor=0.52, pad_cm=0.0, font="Arial"):
 
     char_w_factor is the average glyph width as a fraction of the em (point size). This differs
     sharply by script AND by weight — CALIBRATE, don't guess (measured via PIL ImageFont
-    .getbbox() on the actual TTF, 2026-08-26 — see brush_cog SESSION_LOG that date for the
+    .getbbox() on the actual TTF, 2026-08-26 — see that poster project's session log for the
     method if recalibrating for another font):
       - Latin/English, regular (Arial):        ~0.52   (this default)
       - Latin/English, BOLD (Arial Bold):       ~0.58-0.60 — meaningfully wider per character,
@@ -332,7 +332,7 @@ def ptable(sl, rows, l, t, w, widths, header_color, alt_color, white, ink, accen
     already use for prose) — a row only gets taller than rowh if some cell in it actually needs to
     wrap at that column's width. The returned height is the true sum, not `rowh * nrow`.
 
-    Why this matters (2026-08-14, brush_cog poster, hit 3 times independently in one build before
+    Why this matters (2026-08-14, a poster project, hit 3 times independently in one build before
     this fix existed): a plain `rowh * nrow` silently under-predicts any row whose cell wraps — a
     long row label ("After-lunch brushing" in a narrow first column), a header cell ("CHS
     (N=79,826)" in a column sized for short data values), or a long table `title`. PowerPoint then
@@ -365,7 +365,7 @@ def ptable(sl, rows, l, t, w, widths, header_color, alt_color, white, ink, accen
     nrow = len(rows) + (1 if title else 0)
     # ⭐ 실측 되먹임 (2026-08-27). est_lines 는 «근사»라 셀 하나가 예상보다 한 줄 더 접히면
     #   반환 높이가 작아지고, 바로 아래 놓은 캡션이 표의 아래 선을 밟는다 -- 실제로 그랬다
-    #   (brush_cog KSEPI2026: 예측 14.00cm vs 실제 14.73cm). `audit_text_fit` 은 표를 못 보고
+    #   (한 포스터의 표: 예측 14.00cm vs 실제 14.73cm). `audit_text_fit` 은 표를 못 보고
     #   빌드 로그도 조용하다. `measure_boxes.py` 가 **행별** 실측을 캐시에 넣고, 2회차 빌드가
     #   그걸 쓴다. 표는 총높이만으로는 행을 배치할 수 없어 «리스트»로 담는다.
     key = box_key("ptable", tuple(tuple(str(c) for c in r) for r in rows), w, size,

@@ -44,7 +44,7 @@ def fixture(path):
         tf.paragraphs[0].font.size = Pt(20)
 
     # 3·4장: 그림 위 글상자. 작은 그림 위는 겹침이고, 슬라이드를 덮는 «배경» 그림 위는
-    # 정상 레이어링이다(원본 쪽 이미지를 깔고 여백에 주석을 얹는 덱 — islr2-45 보고).
+    # 정상 레이어링이다(원본 쪽 이미지를 깔고 여백에 주석을 얹는 덱 — 한 수업 덱 세션 보고).
     import struct
     import zlib
 
@@ -96,7 +96,7 @@ def run():
         if "슬  3" not in block:
             bad.append("작은 그림 위의 글상자를 «못 잡았다»")
         if "슬  4" in block:
-            bad.append("배경 그림 위의 글상자를 «잘못 잡았다» — islr2-45 가 보고한 오탐")
+            bad.append("배경 그림 위의 글상자를 «잘못 잡았다» — 한 수업 덱 세션이 보고한 오탐")
     print("4 cases (2 of them must NOT fire)")
     if bad:
         print("FAIL %d:" % len(bad))
